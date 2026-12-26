@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>English Boost</title>
+<meta name="claude:search" content="A Bangla vocabulary builder for learning English. Search and filter words by level and category, learn daily words, mark favorites, revise, and add or import new words.">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f3f4fb;--card:#fff;--ink:#1b1c3a;--mut:#5d5f82;--line:#d8daf0;--acc:#4338ca;--on:#fff;--hi:#14b88a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#11122a;--card:#1c1e3d;--ink:#ecedff;--mut:#a9abd0;--line:#343766;--acc:#a5a8ff;--on:#11122a}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#11122a;--card:#1c1e3d;--ink:#ecedff;--mut:#a9abd0;--line:#343766;--acc:#a5a8ff;--on:#11122a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Hind Siliguri',sans-serif}
+main{max-width:620px;margin:auto;padding:14px}h1{margin:0;font-size:1.5rem}h2{font-size:1.4rem;margin:0}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 11px}
+input,select,textarea{width:100%;margin:4px 0}button.on{background:var(--acc);color:var(--on);border-color:var(--acc)}
+article{background:var(--card);border-left:5px solid var(--hi);border-radius:6px;padding:12px;margin:10px 0}
+p{margin:4px 0}.m{color:var(--mut)}progress{width:100%;accent-color:var(--acc)}
+main{padding-bottom:96px}header{background:var(--acc);color:var(--on);padding:16px;border-radius:0 0 22px 22px;margin:-14px -14px 14px}header p{margin:2px 0 10px}
+article{border-left:0;border-top:4px solid var(--hi);border-radius:14px}button{border-radius:12px;min-height:42px}summary{cursor:pointer;padding:6px 0}
+#dock{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
+#dock button{flex:1;border:0;font-size:.75rem;line-height:1.4;padding:4px 0}
+@media(prefers-reduced-motion:no-preference){article{animation:in .25s ease}@keyframes in{from{opacity:0}}}
+</style><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4338ca"></head><body><main>
+<header><h1>English Boost</h1><p lang="en"><b>Your AI English Tutor</b><br>Speak Better, Grow Faster.</p><button id="lang" lang="en">English / বাংলা</button></header><p class="m" id="stat"></p><progress id="bar" max="1" value="0" aria-label="শেখার অগ্রগতি"></progress>
+<nav id="nav"></nav><div id="filters"><input id="q" placeholder="ইংরেজি বা বাংলায় খুঁজুন" aria-label="খুঁজুন"><select id="lv" aria-label="লেভেল"></select><select id="cat" aria-label="ক্যাটাগরি"></select></div>
+<p id="msg" role="status"></p><div id="view"></div><div id="dock"></div></main>
+<script>
+const LV=['Beginner','Intermediate','Advanced'],CT=['Daily Conversation','Academic','IELTS','Business','Professional'];
+/* word|অর্থ|উচ্চারণ|POS|level|categories|example|synonyms|antonyms */
+const SEED=`help|সাহায্য করা|হেল্প|verb|0|0|Can you help me?|assist, aid|hinder
+happy|খুশি|হ্যাপি|adjective|0|0|I am happy today.|glad, cheerful|sad
+begin|শুরু করা|বিগিন|verb|0|01|Let us begin the class.|start, commence|end
+busy|ব্যস্ত|বিজি|adjective|0|04|She is busy at work.|occupied, engaged|free, idle
+buy|কেনা|বাই|verb|0|03|I want to buy a book.|purchase|sell
+easy|সহজ|ইজি|adjective|0|01|This lesson is easy.|simple|difficult, hard
+improve|উন্নতি করা|ইমপ্রুভ|verb|1|012|Reading will improve your English.|enhance, better|worsen
+benefit|উপকার|বেনিফিট|noun|1|123|Exercise has many benefits.|advantage, gain|drawback, harm
+increase|বৃদ্ধি পাওয়া|ইনক্রিস|verb|1|123|Prices may increase next year.|rise, grow|decrease
+confident|আত্মবিশ্বাসী|কনফিডেন্ট|adjective|1|024|He is confident about the interview.|assured, self-assured|unsure, insecure
+deadline|শেষ সময়সীমা|ডেডলাইন|noun|1|34|The deadline is Friday.|time limit|
+reliable|নির্ভরযোগ্য|রিলায়েবল|adjective|1|034|She is a reliable worker.|dependable, trustworthy|unreliable
+significant|তাৎপর্যপূর্ণ|সিগনিফিক্যান্ট|adjective|2|12|There was a significant change.|important, notable|insignificant
+mitigate|তীব্রতা কমানো|মিটিগেইট|verb|2|124|Trees help mitigate heat.|reduce, alleviate|aggravate, worsen
+negotiate|আলোচনা করে সমঝোতা করা|নিগোশিয়েইট|verb|2|34|We need to negotiate the price.|bargain, discuss|
+comprehensive|পূর্ণাঙ্গ|কমপ্রিহেনসিভ|adjective|2|124|We made a comprehensive plan.|complete, thorough|incomplete, limited
+revenue|আয় বা রাজস্ব|রেভিনিউ|noun|2|3|The company's revenue grew.|income, earnings|expenditure
+meticulous|অত্যন্ত খুঁটিনাটি-সচেতন|মেটিকিউলাস|adjective|2|14|He keeps meticulous records.|careful, precise|careless`;
+const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const base=SEED.split('\n').map(r=>{const [word,meaning,pron,pos,l,c,example,synonyms,antonyms]=r.split('|');return{word,meaning,pron,pos,level:LV[l],categories:[...c].map(i=>CT[i]),example,synonyms,antonyms}});
+let S={added:[],fav:{},learn:{},daily:{}},saveOK=true;
+try{Object.assign(S,JSON.parse(localStorage.getItem('eb-vocab')||'{}'))}catch(e){saveOK=false}
+const save=()=>{try{localStorage.setItem('eb-vocab',JSON.stringify(S))}catch(e){saveOK=false;say('সেভ করা যায়নি। ব্যাকআপ কপি করে রাখুন।')}};
+/* ডেটার একটিই প্রবেশপথ: ভবিষ্যতে API/Database থেকে আনা তালিকাও addWords() দিয়ে যাবে */
+let words=[...base];const have=new Set(words.map(w=>norm(w.word)));
+function addWords(list){let n=0,d=0,bad=0;for(const w of list){
+ if(!w||!norm(w.word)||!String(w.meaning||'').trim()){bad++;continue}
+ if(have.has(norm(w.word))){d++;continue}
+ const x={};for(const k of ['word','meaning','pron','pos','example','synonyms','antonyms'])x[k]=String(w[k]||'').trim();
+ x.level=LV.includes(w.level)?w.level:LV[0];x.categories=[].concat(w.categories||[]).filter(c=>CT.includes(c));if(!x.categories.length)x.categories=[CT[0]];
+ words.push(x);have.add(norm(x.word));n++}return{n,d,bad}}
+addWords(S.added);
+const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t;
+const day=(add=0)=>{const d=new Date();d.setDate(d.getDate()+add);return d.toLocaleDateString('en-CA')};
+const TABS={home:'হোম',grammar:'Grammar',quiz:'কুইজ',speak:'Speaking',all:'সব শব্দ',daily:'আজকের শব্দ',rev:'রিভিশন',fav:'প্রিয়',add:'শব্দ যোগ'};let tab='home';
+function today(){if(S.daily.date!==day()){S.daily={date:day(),keys:words.map(w=>norm(w.word)).filter(k=>!S.learn[k]).slice(0,S.goal||10)};save()}return S.daily.keys}
+const due=k=>S.learn[k]&&S.learn[k].due<=day();
+function card(w){const k=norm(w.word),L=S.learn[k],b=(a,t,on)=>`<button data-a="${a}" data-k="${esc(k)}" class="${on?'on':''}">${t}</button>`;
+return `<article><h2 lang="en">${esc(w.word)}</h2><p class="m">${esc(w.pron)} ${esc(w.pos)}, ${w.level}<br>${w.categories.join(', ')}</p><p><b>${esc(w.meaning)}</b></p><p lang="en">${esc(w.example)}</p><p class="m">Synonyms: ${esc(w.synonyms)||'দেওয়া নেই'}<br>Antonyms: ${esc(w.antonyms)||'দেওয়া নেই'}</p><nav>${b('say','শুনুন')}${b('fav',S.fav[k]?'★ প্রিয়':'☆ প্রিয়',S.fav[k])}${tab==='rev'?b('yes','মনে আছে')+b('no','ভুলে গেছি'):b('learn',L?'✓ শেখা হয়েছে':'শিখেছি',L)}</nav></article>`}
+function render(){
+ const n=words.filter(w=>S.learn[norm(w.word)]).length;
+ $('stat').textContent=`মোট ${words.length}টি শব্দ, শেখা ${n}টি, রিভিশন বাকি ${words.filter(w=>due(norm(w.word))).length}টি`;$('bar').value=n/words.length;
+ const G=[['🏠','Home',['home']],['📘','Grammar',['grammar']],['🎤','Practice',['talk','quiz','tr']],['🔤','Words',['daily','all','rev','fav','add']],['👤','Profile',['me']]],cur=G.find(g=>g[2].includes(tab));
+ $('nav').innerHTML=cur[2].length>1?cur[2].map(k=>`<button data-t="${k}" class="${k===tab?'on':''}">${TABS[k]||k}</button>`).join(''):'';
+ $('dock').innerHTML=G.map(g=>`<button data-t="${g[2][0]}" class="${g===cur?'on':''}" lang="en">${g[0]}<br>${g[1]}</button>`).join('');
+ $('filters').hidden=tab!=='all'&&tab!=='fav';
+ if(tab==='add'){const f=(id,t)=>`<input id="f_${id}" placeholder="${t}" aria-label="${t}">`;
+  $('view').innerHTML=f('word','ইংরেজি শব্দ (আবশ্যক)')+f('meaning','বাংলা অর্থ (আবশ্যক)')+f('pron','উচ্চারণ')+f('pos','Parts of Speech')+f('example','Example sentence')+f('synonyms','Synonyms')+f('antonyms','Antonyms')+`<select id="f_level">${LV.map(x=>`<option>${x}</option>`).join('')}</select><select id="f_categories">${CT.map(x=>`<option>${x}</option>`).join('')}</select><button class="on" data-a="add">শব্দ যোগ করুন</button><h2>একসাথে অনেক শব্দ ও ব্যাকআপ</h2><p class="m">JSON তালিকা পেস্ট করে ইমপোর্ট করুন।</p><textarea id="json" rows="6" placeholder='[{"word":"brave","meaning":"সাহসী","level":"Beginner","categories":["Daily Conversation"]}]'></textarea><nav><button data-a="imp">ইমপোর্ট</button><button data-a="exp">আমার যোগ করা শব্দের ব্যাকআপ</button></nav>`;return}
+ if(PAGES[tab]){$('view').innerHTML=PAGES[tab]();return}
+ const q=norm($('q').value);let list=words;
+ if(tab==='daily')list=words.filter(w=>today().includes(norm(w.word)));
+ else if(tab==='rev')list=words.filter(w=>due(norm(w.word)));
+ else list=words.filter(w=>(tab!=='fav'||S.fav[norm(w.word)])&&(!q||norm(w.word+' '+w.meaning).includes(q))&&(!$('lv').value||w.level===$('lv').value)&&(!$('cat').value||w.categories.includes($('cat').value)));
+ $('view').innerHTML=list.slice(0,50).map(card).join('')+(list.length>50?'<p class="m">প্রথম ৫০টি দেখানো হচ্ছে। আরও পেতে খুঁজুন।</p>':'')||`<p class="m">${{daily:'নতুন শব্দ আর বাকি নেই। “শব্দ যোগ” থেকে আরও যোগ করুন।',rev:'আজ রিভিশনের কোনো শব্দ নেই। শেখা শব্দ পরের দিন এখানে আসবে।',fav:'কোনো প্রিয় শব্দ পাওয়া যায়নি।',all:'কোনো শব্দ পাওয়া যায়নি।'}[tab]}</p>`}
+function store(list){const s=words.length,r=addWords(list);S.added.push(...words.slice(s));save();render();say(`যোগ হয়েছে ${r.n}টি, ডুপ্লিকেট বাদ ${r.d}টি, অসম্পূর্ণ বাদ ${r.bad}টি`+(saveOK?'':'। তবে সেভ হচ্ছে না।'))}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;say('');const{a,k,t:to}=t.dataset;
+ if(to){tab=to;quiz=null;return render()}
+ if(t.dataset.x)return act(t.dataset.x,t.dataset.v,t);
+ if(a==='add'){const w={};for(const x of ['word','meaning','pron','pos','example','synonyms','antonyms','level','categories'])w[x]=$('f_'+x).value;return store([w])}
+ if(a==='imp'){try{const l=JSON.parse($('json').value);if(!Array.isArray(l))throw 0;return store(l)}catch(x){return say('JSON ঠিক নেই। [ ] এর ভেতরে তালিকা দিন।')}}
+ if(a==='exp'){const j=$('json');j.value=JSON.stringify(S.added);j.select();try{navigator.clipboard.writeText(j.value).then(()=>say('কপি হয়েছে। কোথাও সেভ করে রাখুন।'),()=>say('বক্সের লেখা নিজে কপি করুন।'))}catch(x){say('বক্সের লেখা নিজে কপি করুন।')}return}
+ if(a==='say'){if(!window.speechSynthesis)return say('এই ফোনের ব্রাউজারে অডিও সমর্থন নেই।');const u=new SpeechSynthesisUtterance(k);u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u);return}
+ if(a==='fav')S.fav[k]=!S.fav[k];
+ if(a==='learn'){if(S.learn[k])delete S.learn[k];else S.learn[k]={box:0,due:day(1)}}
+ if(a==='yes'||a==='no'){const box=a==='yes'?Math.min(S.learn[k].box+1,3):0;S.learn[k]={box,due:day([1,3,7,14][box])}}
+ save();render()});
+const opt=(t,l)=>`<option value="">${t}</option>`+l.map(x=>`<option>${x}</option>`).join('');
+$('lv').innerHTML=opt('সব লেভেল',LV);$('cat').innerHTML=opt('সব ক্যাটাগরি',CT);
+['q','lv','cat'].forEach(i=>$(i).addEventListener('input',render));
+/* title|নিয়ম|example|question|correct|wrong|wrong */
+const GR=`Present Simple|অভ্যাস বা সাধারণ সত্য। He, she, it হলে verb-এ s/es বসে।|She reads every day.|He ___ tea every morning.|drinks|drink|drinking
+Present Continuous|এখন চলছে: am/is/are + verb-ing।|I am learning English.|They ___ football now.|are playing|plays|is playing
+Past Simple|অতীতে শেষ হওয়া কাজ: verb-এর past form।|We visited Dhaka yesterday.|I ___ him last week.|saw|see|seen
+Present Perfect|অতীতের কাজ যার সাথে বর্তমানের সম্পর্ক আছে: have/has + past participle।|I have finished my work.|She has ___ lunch.|eaten|ate|eat
+Future (will)|তাৎক্ষণিক সিদ্ধান্ত বা ভবিষ্যৎ অনুমান: will + মূল verb।|I will call you.|It will ___ tomorrow.|rain|rains|raining
+Articles|ব্যঞ্জন ধ্বনির আগে a, স্বর ধ্বনির আগে an, নির্দিষ্ট কিছুর আগে the।|He is an honest man.|I need ___ umbrella.|an|a|some`.split('\n').map(r=>r.split('|'));
+const SP=['How are you today?','I would like a cup of tea.','Could you please help me?','I am learning English every day.','What time does the meeting start?','Thank you for your support.'];
+let quiz=null,si=0,heard='';
+const mix=a=>[...a].sort(()=>Math.random()-.5),btn=(x,t,v='')=>`<button data-x="${x}" data-v="${esc(v)}">${t}</button>`;
+function newQuiz(){const v=mix(words).slice(0,5).map(w=>({q:`“${w.word}” মানে কী?`,c:w.meaning,o:mix([w.meaning,...mix([...new Set(words.map(y=>y.meaning))].filter(m=>m!==w.meaning)).slice(0,3)])}));const g=mix(GR).slice(0,3).map(r=>({q:r[3],c:r[4],o:mix(r.slice(4))}));quiz={list:[...v,...g],i:0,score:0,picked:null}}
+const PAGES={
+ home:()=>{const z=S.quiz||{right:0,total:0};return `<article><h2>আজকের পড়া</h2><p>প্রথমে আজকের শব্দ, তারপর একটি Grammar পাঠ, শেষে কুইজ।</p><p class="m">কুইজে সঠিক উত্তর: ${z.right}/${z.total}</p><nav>${btn('go','আজকের শব্দ','daily')}${btn('go','Grammar','grammar')}${btn('go','কুইজ','quiz')}</nav></article><article><h2>সম্পূর্ণ ব্যাকআপ</h2><p class="m">শব্দ, প্রিয় ও অগ্রগতি। ফেরত আনতে ব্যাকআপ লেখাটি বক্সে পেস্ট করুন।</p><textarea id="all" rows="4" aria-label="ব্যাকআপ"></textarea><nav>${btn('backup','ব্যাকআপ তৈরি')}${btn('restore','ফেরত আনুন')}</nav></article>`},
+ grammar:()=>GR.map((r,i)=>`<article><h2>${r[0]}</h2><p>${r[1]}</p><p lang="en">${r[2]}</p><p><b lang="en">${r[3]}</b></p><nav>${mix(r.slice(4)).map(o=>btn('gr',o,i)).join('')}</nav><p role="status"></p></article>`).join(''),
+ quiz:()=>{if(!quiz)newQuiz();const z=quiz,c=z.list[z.i];if(!c)return `<article><h2>ফল: ${z.score}/${z.list.length}</h2><nav>${btn('again','আবার দিন')}</nav></article>`;return `<article><p class="m">প্রশ্ন ${z.i+1}/${z.list.length}</p><h2>${esc(c.q)}</h2><nav>${c.o.map(o=>btn('ans',esc(o),o)).join('')}</nav>${z.picked===null?'':`<p><b>${z.picked===c.c?'সঠিক!':'সঠিক উত্তর: '+esc(c.c)}</b></p>${btn('next','পরের প্রশ্ন')}`}</article>`},
+ speak:()=>`<article><h2 lang="en">${SP[si]}</h2><p>আগে শুনুন, তারপর জোরে বলুন।</p><nav>${btn('listen','শুনুন')}${btn('mic','বলুন')}${btn('more','পরের বাক্য')}</nav><p role="status">${esc(heard)}</p></article>`};
+function act(x,v,t){
+ if(x==='go')tab=v;
+ if(x==='gr'){t.closest('article').querySelector('[role=status]').textContent=t.textContent===GR[+v][4]?'সঠিক!':'আবার চেষ্টা করুন।';return}
+ if(x==='again')quiz=null;
+ if(x==='ans'){if(quiz.picked!==null)return;quiz.picked=v;const ok=v===quiz.list[quiz.i].c;if(ok)quiz.score++;S.quiz=S.quiz||{right:0,total:0};S.quiz.total++;if(ok)S.quiz.right++;save()}
+ if(x==='next'){quiz.i++;quiz.picked=null}
+ if(x==='more'){si=(si+1)%SP.length;heard=''}
+ if(x==='listen'){if(!window.speechSynthesis)return say('অডিও সমর্থন নেই।');const u=new SpeechSynthesisUtterance(SP[si]);u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u);return}
+ if(x==='mic'){const R=window.SpeechRecognition||window.webkitSpeechRecognition,no='এখানে মাইক কাজ করছে না। শুনে জোরে বলে অনুশীলন করুন।';if(!R)return say(no);try{const r=new R(),target=SP[si];r.lang='en-US';r.onresult=e=>{const h=e.results[0][0].transcript,cl=s=>s.toLowerCase().replace(/[^a-z ]/g,'').split(' ').filter(Boolean),got=cl(h),want=cl(target);const m=want.filter(w=>got.includes(w)).length;heard=`শোনা গেছে: ${h} স্কোর ${Math.round(100*m/want.length)}%। বাদ পড়েছে: ${want.filter(w=>!got.includes(w)).join(', ')||'কিছু নেই'}। বাদ পড়া শব্দ ধীরে আবার বলুন।`;S.sp=[[day(),target,Math.round(100*m/want.length)],...(S.sp||[])].slice(0,20);save();render()};r.onerror=e=>say(e.error==='not-allowed'?'মাইকের অনুমতি দিন: Chrome-এর Site settings থেকে Microphone চালু করুন।':e.error==='no-speech'?'কথা শোনা যায়নি। আবার বলুন।':e.error==='network'?'ইন্টারনেট সংযোগ দরকার।':no);r.start();say('বলুন…')}catch(e){say(no)}return}
+ if(x==='backup'){$('all').value=JSON.stringify(S);$('all').select();return say('বক্সের লেখাটি কপি করে সেভ করুন।')}
+ if(x==='restore'){try{const d=JSON.parse($('all').value);if(!d||!Array.isArray(d.added))throw 0;Object.assign(S,d);addWords(S.added);save();render();return say('ফেরত আনা হয়েছে।')}catch(e){return say('ব্যাকআপ লেখা ঠিক নেই।')}}
+ render()}
+render();
+const EN={'হোম':'Home','কুইজ':'Quiz','সব শব্দ':'All words','আজকের শব্দ':'Today’s words','রিভিশন':'Revision','প্রিয়':'Favorites','শব্দ যোগ':'Add word','আজকের পড়া':'Today’s study','প্রথমে আজকের শব্দ, তারপর একটি Grammar পাঠ, শেষে কুইজ।':'Start with today’s words, then a grammar lesson, then the quiz.','সম্পূর্ণ ব্যাকআপ':'Full backup','ব্যাকআপ তৈরি':'Create backup','ফেরত আনুন':'Restore','শুনুন':'Listen','বলুন':'Speak','পরের বাক্য':'Next sentence','আগে শুনুন, তারপর জোরে বলুন।':'Listen first, then say it aloud.','শিখেছি':'Mark learned','✓ শেখা হয়েছে':'✓ Learned','☆ প্রিয়':'☆ Favorite','★ প্রিয়':'★ Favorite','মনে আছে':'I remember','ভুলে গেছি':'I forgot','পরের প্রশ্ন':'Next question','আবার দিন':'Try again','সঠিক!':'Correct!','শব্দ যোগ করুন':'Add word','ইমপোর্ট':'Import','সব লেভেল':'All levels','সব ক্যাটাগরি':'All categories','ইংরেজি বা বাংলায় খুঁজুন':'Search in English or Bangla'};
+let lang='bn';try{lang=localStorage.getItem('eb-lang')||'bn'}catch(e){}
+function tr(){const w=document.createTreeWalker(document.querySelector('main'),NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){if(n.parentElement.closest('textarea'))continue;n.bn??=n.nodeValue;const v=lang==='en'?(EN[n.bn]||n.bn.replace(/^মোট (\d+)টি শব্দ, শেখা (\d+)টি, রিভিশন বাকি (\d+)টি$/,'$1 words, $2 learned, $3 to revise')):n.bn;if(n.nodeValue!==v)n.nodeValue=v}$('q').placeholder=lang==='en'?EN['ইংরেজি বা বাংলায় খুঁজুন']:'ইংরেজি বা বাংলায় খুঁজুন';document.documentElement.lang=lang}
+new MutationObserver(tr).observe(document.querySelector('main'),{childList:true,subtree:true});
+$('lang').addEventListener('click',e=>{e.stopPropagation();lang=lang==='bn'?'en':'bn';try{localStorage.setItem('eb-lang',lang)}catch(x){}tr()});
+tr();
+
+
+CT.push('Technology','Science','Education','Personality','Emotion','Travel','Job Interview','Idioms','Phrasal Verbs');
+addWords(`device|যন্ত্র|ডিভাইস|noun|0|Technology|This device is new.|gadget|
+experiment|পরীক্ষণ|এক্সপেরিমেন্ট|noun|1|Science|We did an experiment.|test, trial|
+curriculum|পাঠ্যক্রম|কারিকুলাম|noun|2|Education|The school changed its curriculum.|syllabus|
+honest|সৎ|অনেস্ট|adjective|0|Personality|He is an honest man.|truthful|dishonest
+anxious|উদ্বিগ্ন|অ্যাংশাস|adjective|1|Emotion|I feel anxious before exams.|worried, nervous|calm
+journey|যাত্রা|জার্নি|noun|0|Travel|The journey was long.|trip|
+strength|শক্তি বা সবল দিক|স্ট্রেংথ|noun|1|Job Interview|Patience is my strength.|strong point|weakness
+break the ice|জড়তা কাটানো|ব্রেক দি আইস|idiom|2|Idioms|A joke can break the ice.||
+give up|হাল ছেড়ে দেওয়া|গিভ আপ|phrasal verb|1|Phrasal Verbs|Never give up.|quit|continue
+look after|দেখাশোনা করা|লুক আফটার|phrasal verb|1|Phrasal Verbs|I look after my sister.|take care of|neglect`.split('\n').map(r=>{const [word,meaning,pron,pos,l,c,example,synonyms,antonyms]=r.split('|');return{word,meaning,pron,pos,level:LV[l],categories:[c],example,synonyms,antonyms}}));
+GR.push(...`Parts of Speech|বাক্যে শব্দের কাজ অনুযায়ী ৮ প্রকার। Noun নাম বোঝায়।|Dhaka is a big city.|Which is a noun?|book|quickly|run
+Preposition|নির্দিষ্ট সময়ে at, দিনে on, মাস বা সালে in।|The class is on Monday.|I wake up ___ 6 o'clock.|at|on|in
+Subject Verb Agreement|Each, every থাকলে verb singular হয়।|Every child needs love.|Each student ___ a book.|has|have|are
+Passive Voice|Object সামনে আসে: be + past participle।|The letter was written by him.|Rice ___ by farmers.|is grown|grows|is growing
+Narration|Reported speech-এ said থাকলে tense সাধারণত এক ধাপ পেছায়।|He said that he was tired.|She said that she ___ busy.|was|is|will
+First Conditional|If + present, will + মূল verb।|If it rains, I will stay home.|If you study, you ___ pass.|will|would|had
+Modals|Modal-এর পরে মূল verb বসে।|You should rest.|He can ___ well.|swim|swims|swimming
+Relative Clause|মানুষের জন্য who, বস্তুর জন্য which।|The man who called is my uncle.|The girl ___ sings is Mim.|who|which|where
+Punctuation|প্রশ্নের শেষে প্রশ্নচিহ্ন বসে।|Where are you?|Choose the correct one.|What is your name?|What is your name.|what is your name?
+Right Form of Verbs|enjoy, avoid-এর পরে verb+ing।|I enjoy reading.|He avoids ___ late.|sleeping|to sleep|sleep`.split('\n').map(r=>r.split('|')));
+Object.assign(TABS,{tr:'অনুবাদ',ai:'AI Tutor',me:'প্রোফাইল'});
+Object.assign(EN,{'অনুবাদ':'Translate','প্রোফাইল':'Profile','সেভ':'Save','ডার্ক/লাইট মোড':'Dark/Light mode','কপি':'Copy','ইংরেজি → বাংলা':'English → Bangla','বাংলা → ইংরেজি':'Bangla → English'});
+$('cat').innerHTML=opt('সব ক্যাটাগরি',CT);
+S.days=S.days||[];S.time=S.time||{};S.hist=S.hist||[];S.me=S.me||{name:'',level:LV[0]};
+if(S.theme)document.documentElement.dataset.theme=S.theme;
+const streak=()=>{let n=0,i=S.days.includes(day())?0:-1;while(S.days.includes(day(i))){n++;i--}return n};
+const mins=k=>Math.round(Array.from({length:k},(_,i)=>S.time[day(-i)]||0).reduce((a,b)=>a+b,0)/60);
+document.addEventListener('click',e=>{if(e.target.closest('button')&&!S.days.includes(day())){S.days.push(day());save()}},true);
+setInterval(()=>{if(!document.hidden){S.time[day()]=(S.time[day()]||0)+30;save()}},30000);
+const home0=PAGES.home;
+PAGES.home=()=>{const n=Object.keys(S.learn).length,q=(S.quiz||{}).right||0,b=[n>=10&&'🏅 ১০ শব্দ',streak()>=3&&'🔥 ৩ দিন',q>=10&&'🎯 ১০ সঠিক'].filter(Boolean);return `<article><h2>👋 ${esc(S.me.name)||'Welcome'}</h2><p>🔥 Streak: ${streak()} · 📚 Words: ${n}</p><p>🎯 Daily goal: ${today().filter(k=>S.learn[k]).length}/${today().length}</p><p>⏱ 7 days: ${mins(7)} min · 30 days: ${mins(30)} min</p><p>${b.join(' ')||'Badges: 0'}</p><nav>${btn('go','Speaking','speak')}${btn('go','অনুবাদ','tr')}</nav></article>`+home0()};
+PAGES.me=()=>`<article><input id="nm" value="${esc(S.me.name)}" placeholder="Name" aria-label="Name"><select id="ml" aria-label="Level">${LV.map(l=>`<option ${l===S.me.level?'selected':''}>${l}</option>`).join('')}</select><nav>${btn('me','সেভ')}${btn('theme','ডার্ক/লাইট মোড')}</nav></article>`;
+PAGES.ai=()=>`<article><h2>AI Tutor</h2><p>AI Tutor এখনো সংযুক্ত করা হয়নি। এর জন্য নিরাপদ Backend ও AI API লাগবে। API Key এই ফাইলে রাখা যাবে না।</p></article>`;
+PAGES.tr=()=>`<article><textarea id="tin" rows="3" maxlength="400" aria-label="Text"></textarea><nav>${btn('tx','ইংরেজি → বাংলা','en|bn')}${btn('tx','বাংলা → ইংরেজি','bn|en')}</nav><p id="out" role="status"></p>${btn('copy','কপি')}<p class="m">লেখাটি অনুবাদের জন্য MyMemory সার্ভিসে পাঠানো হয়। ব্যক্তিগত তথ্য দেবেন না।</p></article>`+S.hist.map(h=>`<article><p>${esc(h[0])}</p><p><b>${esc(h[1])}</b></p></article>`).join('');
+const act0=act;
+act=async(x,v,t)=>{
+ if(x==='me'){S.me={name:$('nm').value.trim(),level:$('ml').value};$('lv').value=S.me.level;save();return say('✓')}
+ if(x==='theme'){const r=document.documentElement,d=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;S.theme=r.dataset.theme=d?'light':'dark';return save()}
+ if(x==='copy'){try{await navigator.clipboard.writeText($('out').textContent);say('✓')}catch(e){say('কপি করা যায়নি।')}return}
+ if(x==='tx'){const q=$('tin').value.trim(),o=$('out');if(!q)return say('কিছু লিখুন।');if(new TextEncoder().encode(q).length>500)return say('লেখাটি ছোট করুন।');o.textContent='…';try{const j=await(await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(q)+'&langpair='+v)).json();if(+j.responseStatus!==200)throw 0;const d=document.createElement('textarea');d.innerHTML=j.responseData.translatedText;o.textContent=d.value;S.hist=[[q,d.value],...S.hist].slice(0,10);save()}catch(e){o.textContent='অনুবাদ পাওয়া যায়নি। ইন্টারনেট দেখুন বা পরে চেষ্টা করুন।'}return}
+ act0(x,v,t)};
+render();
+
+
+/* title@ব্যাখ্যা-নিয়ম@৫ উদাহরণ@ভুল → ঠিক@অনুশীলন@উত্তর@MCQ ব্যাখ্যা */
+const FULL={};`Parts of Speech@Noun নাম, pronoun নামের বদলে, verb কাজ, adjective গুণ, adverb কীভাবে, preposition সম্পর্ক, conjunction সংযোগ, interjection আবেগ বোঝায়।@Rina sings.=রিনা গান গায়।;He is tall.=সে লম্বা।;They run fast.=তারা দ্রুত দৌড়ায়।;The pen is on the table.=কলমটি টেবিলের উপর।;Wow, you and I won!=বাহ, তুমি আর আমি জিতেছি!@He sings good. → He sings well.@"She walks slowly." বাক্যে adverb কোনটি?@slowly@book একটি জিনিসের নাম, তাই noun।
+Present Simple@অভ্যাস ও সাধারণ সত্য। Subject + মূল verb; he/she/it হলে s/es। না-বোধকে do not/does not + মূল verb।@I drink water.=আমি পানি পান করি।;She teaches English.=তিনি ইংরেজি পড়ান।;The sun rises in the east.=সূর্য পূর্বে ওঠে।;We do not smoke.=আমরা ধূমপান করি না।;Does he play?=সে কি খেলে?@He don't know. → He doesn't know.@My father (go) to work at 9.@goes@He একবচন third person, তাই drinks।
+Present Continuous@এখন চলছে এমন কাজ। am/is/are + verb-ing।@I am reading.=আমি পড়ছি।;He is sleeping.=সে ঘুমাচ্ছে।;We are waiting.=আমরা অপেক্ষা করছি।;It is not raining.=বৃষ্টি হচ্ছে না।;Are you listening?=তুমি কি শুনছ?@I am knowing him. → I know him.@Look! The baby (cry).@is crying@They বহুবচন ও now আছে, তাই are playing।
+Past Simple@অতীতে শেষ হওয়া কাজ। Verb-এর past form; না-বোধকে did not + মূল verb।@I slept early.=আমি আগে ঘুমিয়েছিলাম।;She bought a bag.=সে একটি ব্যাগ কিনেছিল।;We played yesterday.=আমরা গতকাল খেলেছিলাম।;He did not come.=সে আসেনি।;Did you eat?=তুমি কি খেয়েছিলে?@I didn't went. → I didn't go.@They (write) a letter last night.@wrote@last week অতীত, see-এর past form saw।
+Present Perfect@অতীতের কাজ যার ফল বা সম্পর্ক এখনো আছে। have/has + past participle।@I have eaten.=আমি খেয়েছি।;She has left.=সে চলে গেছে।;We have lived here for years.=আমরা বহু বছর এখানে আছি।;He has not called.=সে ফোন করেনি।;Have you seen it?=তুমি কি এটি দেখেছ?@I have seen him yesterday. → I saw him yesterday.@She (finish) her homework.@has finished@has-এর পরে past participle eaten বসে।
+Future (will)@তাৎক্ষণিক সিদ্ধান্ত, অনুমান বা প্রতিশ্রুতি। will + মূল verb।@I will help you.=আমি তোমাকে সাহায্য করব।;She will come soon.=সে শিগগির আসবে।;We will not be late.=আমরা দেরি করব না।;Will you wait?=তুমি কি অপেক্ষা করবে?;It will be hot.=গরম পড়বে।@He will goes. → He will go.@I think they (win).@will win@will-এর পরে মূল verb rain বসে।
+Articles@ব্যঞ্জন ধ্বনির আগে a, স্বর ধ্বনির আগে an, নির্দিষ্ট কিছুর আগে the।@I saw a bird.=আমি একটি পাখি দেখলাম।;She ate an egg.=সে একটি ডিম খেল।;The sky is blue.=আকাশ নীল।;He is a university student.=সে বিশ্ববিদ্যালয়ের ছাত্র।;Close the door.=দরজাটি বন্ধ করো।@a hour → an hour@This is ___ orange.@an@umbrella স্বর ধ্বনি দিয়ে শুরু, তাই an।
+Preposition@নির্দিষ্ট সময়ে at, দিন ও তারিখে on, মাস ও সালে in।@We meet at noon.=আমরা দুপুরে দেখা করি।;He came on Friday.=সে শুক্রবার এসেছিল।;I was born in May.=আমার জন্ম মে মাসে।;The cat is under the chair.=বিড়ালটি চেয়ারের নিচে।;She walked to school.=সে হেঁটে স্কুলে গেল।@discuss about it → discuss it@The exam is ___ 5 June.@on@ঘড়ির সময়ের আগে at বসে।
+Subject Verb Agreement@একবচন subject-এ একবচন verb, বহুবচনে বহুবচন। each/every-এর সঙ্গে একবচন।@The boy plays.=ছেলেটি খেলে।;The boys play.=ছেলেরা খেলে।;Everyone is here.=সবাই এখানে আছে।;Ali and Rafi are friends.=আলী ও রাফি বন্ধু।;One of the books is new.=বইগুলোর একটি নতুন।@The news are good. → The news is good.@Every student (have) an ID.@has@Each একবচন, তাই has।
+Modals@সামর্থ্য, অনুমতি, উপদেশ বা বাধ্যতা বোঝায়। can/may/should/must + মূল verb।@I can drive.=আমি গাড়ি চালাতে পারি।;May I come in?=আমি কি ভেতরে আসতে পারি?;You should sleep.=তোমার ঘুমানো উচিত।;We must obey the law.=আমাদের আইন মানতেই হবে।;It might rain.=বৃষ্টি হতে পারে।@She can to sing. → She can sing.@You (should, take) rest.@should take@Modal can-এর পরে মূল verb swim বসে।`.split('\n').forEach(r=>{const a=r.split('@');FULL[a[0]]=a.slice(1)});
+const MID=['Present Perfect','Subject Verb Agreement','Modals','First Conditional','Relative Clause','Right Form of Verbs'],ADV=['Passive Voice','Narration'];
+const levelOf=t=>LV[ADV.includes(t)?2:MID.includes(t)?1:0];let glv='';
+EN['সব লেভেল']='All levels';
+PAGES.grammar=()=>`<nav>${['',...LV].map(l=>btn('glv',l||'সব লেভেল',l)).join('')}</nav><p class="m">${GR.length}টি পাঠ, এর মধ্যে ${Object.keys(FULL).length}টি পূর্ণ।</p>`+GR.map((r,i)=>{if(glv&&levelOf(r[0])!==glv)return'';const f=FULL[r[0]];return `<article><details><summary><b>${r[0]}</b> (${levelOf(r[0])}${f?'':', সংক্ষিপ্ত'})</summary>${f?`<p>${f[0]}</p><h3>Examples</h3>${f[1].split(';').map(e=>{const [en,bn]=e.split('=');return `<p lang="en">${en}<br><span class="m">${bn}</span></p>`}).join('')}<h3>Common mistake</h3><p>${f[2]}</p><h3>Practice</h3><p>${f[3]}</p><details><summary>উত্তর দেখুন</summary>${f[4]}</details>`:`<p>${r[1]}</p><p lang="en">${r[2]}</p>`}<h3>Quiz</h3><p lang="en">${r[3]}</p><nav>${mix(r.slice(4)).map(o=>btn('mcq',esc(o),i)).join('')}</nav><p role="status"></p></details></article>`}).join('');
+const act1=act;
+act=(x,v,t)=>{
+ if(x==='glv'){glv=v;return render()}
+ if(x==='mcq'){const r=GR[+v],f=FULL[r[0]];t.closest('article').querySelector('[role=status]').textContent=(t.textContent===r[4]?'সঠিক! ':'ভুল। সঠিক উত্তর: '+r[4]+'। ')+(f?f[5]:r[1]);return}
+ return act1(x,v,t)};
+
+
+/* title@ব্যাখ্যা-নিয়ম@উদাহরণ@ভুল@অনুশীলন@উত্তর@MCQ ব্যাখ্যা, নতুন পাঠে আরও @প্রশ্ন@সঠিক@ভুল@ভুল */
+`First Conditional@ভবিষ্যতের সম্ভাব্য শর্ত ও ফল। If + present simple, will + মূল verb।@If it rains, we will stay in.=বৃষ্টি হলে আমরা ভেতরে থাকব।;If you call, I will come.=তুমি ডাকলে আমি আসব।;If she works hard, she will pass.=সে পরিশ্রম করলে পাস করবে।;We will be late if we wait.=অপেক্ষা করলে আমাদের দেরি হবে।;If he is free, he will help.=সে ফাঁকা থাকলে সাহায্য করবে।@If it will rain, I will go. → If it rains, I will go.@If you (eat) this, you will like it.@eat@If-যুক্ত অংশে present, ফলের অংশে will বসে।
+Passive Voice@কাজটি যার ওপর হয় তাকে গুরুত্ব দেওয়া হয়। Object + be verb + past participle (+ by কর্তা)।@English is spoken here.=এখানে ইংরেজি বলা হয়।;The door was opened.=দরজাটি খোলা হয়েছিল।;A letter is being written.=একটি চিঠি লেখা হচ্ছে।;The work has been done.=কাজটি করা হয়েছে।;The match will be played tomorrow.=ম্যাচটি আগামীকাল খেলা হবে।@The cake was ate. → The cake was eaten.@Active থেকে passive করো: He cleans the room.@The room is cleaned by him.@Rice বহুবচন নয় এবং কাজটি অন্যেরা করে, তাই is grown।
+Narration@অন্যের কথা নিজের ভাষায় বলা। said-এর পরে সাধারণত tense এক ধাপ পেছায়, pronoun ও সময়ের শব্দ বদলায়।@He said that he was busy.=সে বলল যে সে ব্যস্ত।;She said that she liked tea.=সে বলল যে সে চা পছন্দ করে।;He told me to sit down.=সে আমাকে বসতে বলল।;She asked where I lived.=সে জানতে চাইল আমি কোথায় থাকি।;They said that they would come.=তারা বলল যে তারা আসবে।@He said me that... → He told me that...@Indirect করো: He said, "I am tired."@He said that he was tired.@said past হওয়ায় am বদলে was হয়।
+Relative Clause@Noun সম্পর্কে বাড়তি তথ্য দেয়। মানুষে who, বস্তুতে which, মালিকানায় whose, স্থানে where।@I know a man who cooks.=আমি একজন লোককে চিনি যে রান্না করে।;This is the book which I bought.=এটি সেই বই যা আমি কিনেছি।;She has a friend whose father is a doctor.=তার এক বন্ধু আছে যার বাবা ডাক্তার।;That is the school where I studied.=ওটা সেই স্কুল যেখানে আমি পড়েছি।;The phone that he uses is old.=সে যে ফোন ব্যবহার করে তা পুরোনো।@The boy which came → The boy who came@The house (who/which) is red is ours.@which@girl মানুষ, তাই who।
+Punctuation@বাক্যের অর্থ পরিষ্কার করতে চিহ্ন। শেষে . ? বা !, তালিকায় comma, মালিকানায় apostrophe; শুরুতে capital letter।@I am ready.=আমি প্রস্তুত।;Are you ready?=তুমি কি প্রস্তুত?;What a nice day!=কী সুন্দর দিন!;I bought rice, fish, and salt.=আমি চাল, মাছ ও লবণ কিনলাম।;This is Rina's bag.=এটি রিনার ব্যাগ।@its raining. → It's raining.@ঠিক করো: where is rahims pen@Where is Rahim's pen?@প্রশ্নবাক্য capital দিয়ে শুরু ও ? দিয়ে শেষ হয়।
+Right Form of Verbs@আশপাশের শব্দ দেখে verb-এর রূপ ঠিক হয়। enjoy, avoid-এর পরে ing; want, decide-এর পরে to + verb।@I enjoy swimming.=আমি সাঁতার উপভোগ করি।;She wants to learn.=সে শিখতে চায়।;He made me laugh.=সে আমাকে হাসাল।;We decided to stay.=আমরা থাকার সিদ্ধান্ত নিলাম।;Avoid wasting time.=সময় নষ্ট করা এড়িয়ে চলো।@I want going. → I want to go.@He finished (write) the letter.@writing@avoid-এর পরে verb-এর সঙ্গে ing হয়।
+Past Continuous@অতীতের কোনো সময়ে চলছিল এমন কাজ। was/were + verb-ing।@I was sleeping at ten.=দশটায় আমি ঘুমাচ্ছিলাম।;They were playing.=তারা খেলছিল।;She was cooking when I came.=আমি যখন এলাম সে রান্না করছিল।;He was not listening.=সে শুনছিল না।;Were you working?=তুমি কি কাজ করছিলে?@They was running. → They were running.@We (watch) TV then.@were watching@I-এর সঙ্গে was বসে।@I ___ reading at 8 last night.@was@were@am
+Past Perfect@অতীতের দুটি কাজের মধ্যে যেটি আগে হয়েছিল। had + past participle।@The train had left before I arrived.=আমি পৌঁছানোর আগে ট্রেন ছেড়ে গিয়েছিল।;She had eaten before noon.=দুপুরের আগে সে খেয়েছিল।;I had seen the film earlier.=ছবিটি আমি আগেই দেখেছিলাম।;He had not finished then.=তখনও সে শেষ করেনি।;Had they met before?=তারা কি আগে দেখা করেছিল?@He had went. → He had gone.@The patient died before the doctor (come).@came@আগের কাজে had + gone বসে।@She had ___ before we called.@gone@went@go
+Present Perfect Continuous@আগে শুরু হয়ে এখনো চলছে। have/has been + verb-ing; সাথে since বা for।@I have been reading for an hour.=আমি এক ঘণ্টা ধরে পড়ছি।;She has been working since 9.=সে ৯টা থেকে কাজ করছে।;It has been raining all day.=সারাদিন বৃষ্টি হচ্ছে।;We have been waiting long.=আমরা অনেকক্ষণ অপেক্ষা করছি।;How long have you been studying?=তুমি কতক্ষণ ধরে পড়ছ?@since two hours → for two hours@He (live) here since 2020.@has been living@শুরুর সময় বোঝাতে since বসে।@I have been here ___ Monday.@since@for@from
+Past Perfect Continuous@অতীতের একটি সময় পর্যন্ত ধরে চলছিল। had been + verb-ing।@I had been waiting for an hour before he came.=সে আসার আগে আমি এক ঘণ্টা অপেক্ষা করছিলাম।;She had been crying.=সে কাঁদছিল।;They had been playing since morning.=তারা সকাল থেকে খেলছিল।;He had not been sleeping well.=তার ভালো ঘুম হচ্ছিল না।;Had you been working there?=তুমি কি সেখানে কাজ করছিলে?@had been wait → had been waiting@We (walk) for hours before we rested.@had been walking@had been-এর পরে verb-ing বসে।@He had been ___ for a year.@training@train@trained
+Future Continuous@ভবিষ্যতের কোনো সময়ে কাজ চলতে থাকবে। will be + verb-ing।@I will be studying at nine.=নয়টায় আমি পড়তে থাকব।;She will be travelling tomorrow.=আগামীকাল সে ভ্রমণে থাকবে।;We will be waiting for you.=আমরা তোমার অপেক্ষায় থাকব।;He will not be sleeping then.=তখন সে ঘুমিয়ে থাকবে না।;Will you be using the car?=তুমি কি গাড়িটি ব্যবহার করবে?@I will studying. → I will be studying.@They (play) at this time tomorrow.@will be playing@will-এর পরে be + verb-ing বসে।@This time next week I will be ___.@flying@fly@flew
+Future Perfect@ভবিষ্যতের একটি সময়ের আগে কাজ শেষ হয়ে যাবে। will have + past participle।@I will have finished by six.=ছয়টার মধ্যে আমি শেষ করে ফেলব।;She will have left by then.=ততক্ষণে সে চলে যাবে।;They will have built the house by June.=জুনের মধ্যে তারা বাড়ি বানিয়ে ফেলবে।;He will not have arrived by noon.=দুপুরের মধ্যে সে পৌঁছাবে না।;Will you have eaten by eight?=আটটার মধ্যে কি তোমার খাওয়া হবে?@will have finish → will have finished@By 2030, he (complete) his degree.@will have completed@will have-এর পরে past participle বসে।@By Friday we will have ___ it.@done@did@do
+Future Perfect Continuous@ভবিষ্যতের একটি সময় পর্যন্ত কতক্ষণ ধরে কাজ চলবে। will have been + verb-ing।@By May, I will have been working here for a year.=মে মাসে এখানে আমার কাজের এক বছর হবে।;She will have been teaching for ten years.=তার পড়ানোর দশ বছর হবে।;By noon, we will have been driving for five hours.=দুপুরে আমাদের গাড়ি চালানোর পাঁচ ঘণ্টা হবে।;He will not have been waiting long.=সে বেশিক্ষণ অপেক্ষায় থাকবে না।;Will you have been studying for two hours?=তোমার কি দুই ঘণ্টা পড়া হবে?@will have been work → will have been working@By June, they (live) here for five years.@will have been living@সময়ের ব্যাপ্তি বোঝাতে will have been + verb-ing।@He will have been ___ for an hour.@running@run@ran`.split('\n').forEach(r=>{const a=r.split('@'),t=a[0];FULL[t]=a.slice(1,7);if(a.length>7){GR.push([t,a[1],a[2].split('=')[0],...a.slice(7)]);(t.startsWith('Future Perfect')||t.startsWith('Past Perfect')?ADV:MID).push(t)}});
+render();
+</script><script>
+`Pronoun@Noun-এর বদলে বসে। কর্তা: I, he, they; কর্ম: me, him, them; মালিকানা: my, his, their।@He is my friend.=সে আমার বন্ধু।;Give me the pen.=আমাকে কলমটি দাও।;They love their home.=তারা তাদের বাড়ি ভালোবাসে।;This bag is mine.=এই ব্যাগটি আমার।;She hurt herself.=সে নিজেকে আঘাত করল।@Me and he are friends. → He and I are friends.@Rina is here. Call (she).@her@verb-এর পরে কর্ম হিসেবে him বসে।@I know ___.@him@he@his
+Adjective@Noun বা pronoun-এর গুণ, সংখ্যা বা অবস্থা বোঝায়। noun-এর আগে বা be verb-এর পরে বসে।@It is a red rose.=এটি একটি লাল গোলাপ।;The tea is hot.=চা গরম।;I have two sisters.=আমার দুই বোন।;He looks tired.=তাকে ক্লান্ত দেখাচ্ছে।;This is an old house.=এটি একটি পুরোনো বাড়ি।@a house big → a big house@The soup smells (nicely).@nice@look, smell, taste-এর পরে অবস্থা বোঝাতে adjective বসে।@She is a ___ girl.@clever@cleverly@cleverness
+Adverb@Verb, adjective বা অন্য adverb-কে বিশেষিত করে; কীভাবে, কখন, কোথায়, কতটা বোঝায়।@He speaks slowly.=সে ধীরে কথা বলে।;I will go tomorrow.=আমি আগামীকাল যাব।;Sit here.=এখানে বসো।;It is very cold.=খুব ঠান্ডা।;She always helps.=সে সবসময় সাহায্য করে।@He drives careful. → He drives carefully.@She sang (beautiful).@beautifully@কাজটি কীভাবে হয় তা বোঝাতে adverb quickly।@He ran ___.@quickly@quick@quickness
+Conjunction@শব্দ বা বাক্য জোড়ে: and, but, or, so, because, although।@I like tea and coffee.=আমি চা ও কফি পছন্দ করি।;He is poor but honest.=সে গরিব কিন্তু সৎ।;Tea or water?=চা নাকি পানি?;I stayed because it rained.=বৃষ্টি হওয়ায় আমি থেকে গেলাম।;She was ill, so she left.=সে অসুস্থ ছিল, তাই চলে গেল।@Although he is poor, but he is happy. → Although he is poor, he is happy.@I was tired, ___ I slept.@so@কারণ বোঝাতে because বসে।@He was late ___ he missed the bus.@because@but@or
+Degrees of Comparison@তুলনা: positive (tall), comparative (taller than), superlative (the tallest)। বড় শব্দে more/most।@He is as tall as me.=সে আমার মতো লম্বা।;Rina is taller than Mim.=রিনা মিমের চেয়ে লম্বা।;This is the best book.=এটি সেরা বই।;Gold is more costly than iron.=সোনা লোহার চেয়ে দামি।;He is the most honest man.=সে সবচেয়ে সৎ মানুষ।@more better → better@She is the (good) student.@best@than থাকলে comparative বসে।@Today is ___ than yesterday.@hotter@hot@hottest`.split('\n').forEach(r=>{const a=r.split('@');FULL[a[0]]=a.slice(1,7);GR.push([a[0],a[1],a[2].split('=')[0],...a.slice(7)])});
+S.done=S.done||{};S.sp=S.sp||[];S.exams=S.exams||[];
+const gr0=PAGES.grammar;
+PAGES.grammar=()=>`<p><b>সম্পন্ন: ${Object.keys(S.done).length}/${GR.length}</b></p>`+gr0().split('<article>').map(h=>{const n=GR.findIndex(r=>h.includes(`<b>${r[0]}</b>`));return n<0?h:h.replace('<p role="status"></p></details>',`<p role="status"></p>${btn('done',S.done[GR[+n][0]]?'✓ সম্পন্ন':'পাঠ সম্পন্ন করুন',n)}</details>`)}).join('<article>');
+const LVS={Beginner:['What is your name?','My name is Rafi.','Where do you live?','I live in Dhaka.','How much is this?','It is fifty taka.'],Intermediate:['Could you tell me the way to the station?','Go straight and turn left.','Why do you want this job?','I enjoy helping people.','May I speak to Mr. Karim?','Please hold the line.'],Advanced:['What is your opinion on online learning?','In my view, it offers great flexibility.','I see your point, but I disagree.','Could you elaborate on that idea?','Let me summarize the main points.','We should weigh both sides carefully.']};
+let slv=(S.me&&S.me.level)||LV[0];const setLv=l=>{slv=l;SP.length=0;SP.push(...LVS[l]);si=0;heard=''};setLv(slv);
+const sp0=PAGES.speak;
+PAGES.speak=()=>`<nav>${LV.map(l=>btn('slv',l===slv?'● '+l:l,l)).join('')}</nav><p class="m">প্রশ্নের পরে উত্তর বাক্য আসে। স্কোর শুধু চেনা শব্দের মিল, উচ্চারণের পূর্ণ বিচার নয়।</p>`+sp0()+S.sp.slice(0,5).map(h=>`<p class="m">${h[0]}: ${esc(h[1])} ${h[2]}%</p>`).join('');
+let ex=null;
+const finish=()=>{ex.over=true;S.exams=[[day(),ex.score,ex.list.length],...S.exams].slice(0,10);save();render()};
+const q0=PAGES.quiz;
+PAGES.quiz=()=>{if(!ex)return `<article><h2>পরীক্ষা</h2><nav>${[10,20,50].map(n=>btn('exam',n+' প্রশ্ন',n)).join('')}</nav>${S.exams.map(h=>`<p class="m">${h[0]}: ${h[1]}/${h[2]}</p>`).join('')}</article>`+q0();
+ if(ex.over)return `<article><h2>ফল: ${ex.score}/${ex.list.length}</h2>${ex.wrong.map(w=>`<p>${esc(w.q)}<br><b>${esc(w.c)}</b><br><span class="m">${esc(w.why)}</span></p>`).join('')}${btn('exit','ফিরে যান')}</article>`;
+ const c=ex.list[ex.i];return `<article><p class="m">${ex.i+1}/${ex.list.length} · ⏱ <span id="tm">${ex.left}</span>s</p><h2>${esc(c.q)}</h2><nav>${c.o.map(o=>btn('pick',esc(o),o)).join('')}</nav>${btn('exit','বাতিল')}</article>`};
+setInterval(()=>{if(ex&&!ex.over){ex.left--;if($('tm'))$('tm').textContent=ex.left;if(ex.left<=0)finish()}},1000);
+const DEMO=[['How are you?','I am fine, thank you. How about you?'],['How can I improve my English?','Read, listen and speak a little every day.'],['Correct: He go to school.','He goes to school. He-এর পরে verb-এ es বসে।'],['বাংলা: আমার ক্ষুধা লেগেছে','I am hungry.']];
+PAGES.ai=()=>`<article><h2>AI Tutor (Demo Mode)</h2><p class="m">এটি আসল AI নয়। আগে থেকে লেখা নমুনা প্রশ্নোত্তর। আসল AI-এর জন্য নিরাপদ Backend ও API লাগবে।</p><nav>${DEMO.map((d,i)=>btn('demo',d[0],i)).join('')}</nav><p id="ans" role="status"></p></article>`;
+let armed=false;const me0=PAGES.me;
+PAGES.me=()=>me0()+`<article><p>শেখা শব্দ: ${Object.keys(S.learn).length}<br>সম্পন্ন পাঠ: ${Object.keys(S.done).length}/${GR.length}<br>Practice time (30 দিন): ${mins(30)} min<br>কুইজ: ${(S.quiz||{}).right||0}/${(S.quiz||{}).total||0}<br>Streak: ${streak()}</p>${btn('reset','Reset Progress')}</article>`;
+const act2=act;
+act=(x,v,t)=>{
+ if(x==='done'){const k=GR[+v][0];if(S.done[k])delete S.done[k];else S.done[k]=1;t.textContent=S.done[k]?'✓ সম্পন্ন':'পাঠ সম্পন্ন করুন';return save()}
+ if(x==='slv'){setLv(v);return render()}
+ if(x==='demo'){$('ans').textContent=DEMO[+v][1];return}
+ if(x==='exam'){const list=mix([...words.map(w=>({q:`“${w.word}” মানে কী?`,c:w.meaning,why:w.example,o:mix([w.meaning,...mix(words.map(y=>y.meaning).filter(m=>m!==w.meaning)).slice(0,3)])})),...GR.map(r=>({q:r[3],c:r[4],why:FULL[r[0]]?FULL[r[0]][5]:r[1],o:mix(r.slice(4))}))]).slice(0,+v);ex={list,i:0,score:0,wrong:[],left:list.length*30};return render()}
+ if(x==='pick'){const c=ex.list[ex.i];if(v===c.c)ex.score++;else ex.wrong.push(c);if(++ex.i>=ex.list.length)return finish();return render()}
+ if(x==='exit'){ex=null;return render()}
+ if(x==='reset'){if(!armed){armed=true;return say('সব অগ্রগতি মুছতে আবার Reset চাপুন।')}localStorage.removeItem('eb-vocab');S.learn={};location.reload();return}
+ return act2(x,v,t)};
+if(location.protocol.startsWith('http')&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+</script><script>
+/* word|অর্থ|উচ্চারণ|pos|level(0-2)|category|example|synonym|antonym */
+addWords(`eat|খাওয়া|ইট|verb|0|Daily Conversation|We eat rice.|consume|
+sleep|ঘুমানো|স্লিপ|verb|0|Daily Conversation|I sleep early.|rest|wake
+clean|পরিষ্কার|ক্লিন|adjective|0|Daily Conversation|The room is clean.|tidy|dirty
+early|তাড়াতাড়ি|আর্লি|adverb|0|Daily Conversation|She gets up early.|soon|late
+cheap|সস্তা|চিপ|adjective|0|Daily Conversation|This pen is cheap.|inexpensive|expensive
+ask|জিজ্ঞাসা করা|আস্ক|verb|0|Education|Ask your teacher.|inquire|answer
+learn|শেখা|লার্ন|verb|0|Education|We learn English.|study|forget
+teacher|শিক্ষক|টিচার|noun|0|Education|Our teacher is kind.|instructor|student
+kind|দয়ালু|কাইন্ড|adjective|0|Personality|He is kind to all.|caring|cruel
+brave|সাহসী|ব্রেইভ|adjective|0|Personality|The girl is brave.|bold|cowardly
+angry|রাগান্বিত|অ্যাংরি|adjective|0|Emotion|Do not be angry.|furious|calm
+afraid|ভীত|অ্যাফ্রেইড|adjective|0|Emotion|He is afraid of dogs.|scared|fearless
+ticket|টিকিট|টিকিট|noun|0|Travel|I bought a ticket.|pass|
+arrive|পৌঁছানো|অ্যারাইভ|verb|0|Travel|The bus will arrive soon.|reach|depart
+phone|ফোন|ফোন|noun|0|Technology|My phone is new.|telephone|
+water|পানি|ওয়াটার|noun|0|Science|Water boils when heated.||
+achieve|অর্জন করা|অ্যাচিভ|verb|1|Academic|She will achieve her goal.|attain|fail
+analyze|বিশ্লেষণ করা|অ্যানালাইজ|verb|1|Academic|We analyze the data.|examine|
+evidence|প্রমাণ|এভিডেন্স|noun|1|Academic|There is no evidence.|proof|
+maintain|বজায় রাখা|মেইনটেইন|verb|1|IELTS|Maintain a healthy habit.|preserve|neglect
+essential|অপরিহার্য|এসেনশিয়াল|adjective|1|IELTS|Sleep is essential.|vital|unnecessary
+decline|হ্রাস পাওয়া|ডিক্লাইন|verb|1|IELTS|Sales began to decline.|decrease|increase
+profit|লাভ|প্রফিট|noun|1|Business|The shop made a profit.|gain|loss
+customer|ক্রেতা|কাস্টমার|noun|1|Business|The customer is waiting.|client|seller
+colleague|সহকর্মী|কলিগ|noun|1|Professional|My colleague helped me.|coworker|
+schedule|সময়সূচি|শিডিউল|noun|1|Professional|Check the schedule.|timetable|
+salary|বেতন|স্যালারি|noun|1|Job Interview|What salary do you expect?|pay|
+experience|অভিজ্ঞতা|এক্সপিরিয়েন্স|noun|1|Job Interview|I have two years of experience.|background|inexperience
+weakness|দুর্বলতা|উইকনেস|noun|1|Job Interview|I am working on my weakness.|flaw|strength
+destination|গন্তব্য|ডেস্টিনেশন|noun|1|Travel|We reached our destination.||
+software|সফটওয়্যার|সফটওয়্যার|noun|1|Technology|Update the software.|program|
+research|গবেষণা|রিসার্চ|noun|1|Science|The research took a year.|study|
+curious|কৌতূহলী|কিউরিয়াস|adjective|1|Personality|Children are curious.|inquisitive|indifferent
+grateful|কৃতজ্ঞ|গ্রেইটফুল|adjective|1|Emotion|I am grateful to you.|thankful|ungrateful
+run out of|ফুরিয়ে যাওয়া|রান আউট অফ|phrasal verb|1|Phrasal Verbs|We ran out of milk.|exhaust|
+put off|স্থগিত করা|পুট অফ|phrasal verb|1|Phrasal Verbs|Do not put off your work.|postpone|
+piece of cake|খুব সহজ কাজ|পিস অব কেক|idiom|1|Idioms|The test was a piece of cake.||
+once in a blue moon|কদাচিৎ|ওয়ান্স ইন আ ব্লু মুন|idiom|2|Idioms|He visits once in a blue moon.|rarely|often
+ambiguous|দ্ব্যর্থক|অ্যামবিগিউয়াস|adjective|2|Academic|The answer is ambiguous.|unclear|clear
+hypothesis|অনুমান বা প্রকল্প|হাইপোথিসিস|noun|2|Science|They tested the hypothesis.|theory|
+inevitable|অনিবার্য|ইনএভিটেবল|adjective|2|IELTS|Change is inevitable.|unavoidable|avoidable
+detrimental|ক্ষতিকর|ডেট্রিমেন্টাল|adjective|2|IELTS|Smoking is detrimental to health.|harmful|beneficial
+sustainable|টেকসই|সাসটেইনেবল|adjective|2|IELTS|We need sustainable farming.|viable|unsustainable
+leverage|সুবিধা কাজে লাগানো|লেভারেজ|verb|2|Business|We can leverage our skills.|utilize|
+stakeholder|অংশীজন|স্টেকহোল্ডার|noun|2|Business|Every stakeholder agreed.||
+delegate|দায়িত্ব অর্পণ করা|ডেলিগেইট|verb|2|Professional|A leader must delegate tasks.|assign|
+resilient|প্রতিকূলতা সামলে উঠতে সক্ষম|রেজিলিয়েন্ট|adjective|2|Personality|She is a resilient person.|tough|fragile
+eloquent|বাকপটু|এলোকোয়েন্ট|adjective|2|Personality|He is an eloquent speaker.|articulate|inarticulate
+overwhelmed|দিশেহারা|ওভারহোয়েল্মড|adjective|2|Emotion|I feel overwhelmed by work.|swamped|
+algorithm|ধাপে ধাপে সমাধানপদ্ধতি|অ্যালগরিদম|noun|2|Technology|The app uses an algorithm.|procedure|`.split('\n').map(r=>{const [word,meaning,pron,pos,l,c,example,synonyms,antonyms]=r.split('|');return{word,meaning,pron,pos,level:LV[l],categories:[c],example,synonyms,antonyms}}));
+render();
+</script><style>
+header{background:linear-gradient(135deg,#3b2fb8,#6d3fd1);color:#fff;box-shadow:0 8px 22px #3b2fb840}
+#stat,#bar{display:none}
+.hero{display:flex;gap:16px;align-items:center;background:linear-gradient(140deg,#ffcf56,#ff9f68);color:#2a1a55;border-radius:24px;padding:20px}
+.ring{flex:none;width:92px;height:92px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#3b2fb8 var(--p),#ffffff80 0)}
+.ring b{width:72px;height:72px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:1.2rem}
+.stats,.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+.stats div{background:var(--card);border-radius:16px;text-align:center;padding:10px}.stats b{display:block;font-size:1.4rem}
+.tiles{grid-template-columns:1fr 1fr}.tiles button{border:0;border-radius:20px;padding:16px;text-align:left;font-weight:700;color:#14123a;min-height:100px}
+.tiles span{display:block;font-size:2rem}
+#welcome{position:fixed;inset:0;z-index:20;overflow:auto;background:linear-gradient(160deg,#2b2294,#6d3fd1);color:#fff;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:28px}
+#welcome h2{font-size:2.6rem;line-height:1.2}
+.bub{background:#fff;color:#2a1a55;padding:12px 18px;border-radius:22px 22px 22px 4px;width:fit-content;font-weight:700}
+.bub+.bub{align-self:flex-end;background:#ffcf56;border-radius:22px 22px 4px 22px}
+#welcome button{background:#ffcf56;color:#2a1a55;border:0;font-weight:700;font-size:1.15rem;padding:14px}
+</style>
+<script>
+Object.assign(EN,{'আজকের লক্ষ্য':'Today\u2019s goal','দিনের ধারা':'Day streak','শেখা শব্দ':'Words learned','সম্পন্ন পাঠ':'Lessons done'});
+const old=PAGES.home;
+PAGES.home=()=>{const k=today(),d=k.filter(w=>S.learn[w]).length,p=k.length?Math.round(100*d/k.length):100;
+const tile=(t,i,l,c)=>`<button data-x="go" data-v="${t}" style="background:${c}" lang="en"><span>${i}</span>${l}</button>`;
+return `<div class="hero"><div class="ring" style="--p:${p}%"><b>${d}/${k.length}</b></div><div><h2>${esc(S.me.name)||'Hello!'} 👋</h2><p>আজকের লক্ষ্য</p></div></div>
+<div class="stats"><div><b>🔥${streak()}</b>দিনের ধারা</div><div><b>${Object.keys(S.learn).length}</b>শেখা শব্দ</div><div><b>${Object.keys(S.done).length}</b>সম্পন্ন পাঠ</div></div>
+<div class="tiles">${tile('daily','🔤','Today’s Words','#b9e8ff')}${tile('grammar','📘','Grammar','#c9f2c7')}${tile('talk','🎤','AI Conversation','#ffd0dc')}${tile('quiz','🏆','Quiz & Exam','#ffe29a')}${tile('tr','🌐','Translate','#dccfff')}</div><article>`+old().split('<article>').pop()};
+if(!S.welcomed){const w=document.createElement('section');w.id='welcome';w.innerHTML='<p class="bub" lang="en">Hello! Ready to speak English?</p><p class="bub">হ্যাঁ, শুরু করি!</p><h2 lang="en">Speak Better,<br>Grow Faster.</h2><p>প্রতিদিন নতুন শব্দ, Grammar আর কথা বলার অনুশীলন।</p><button>শুরু করুন</button>';document.body.append(w);w.querySelector('button').onclick=e=>{e.stopPropagation();S.welcomed=1;save();w.remove()}}
+render();
+</script><script>
+const BN=['তোমার নাম কী?','আমার নাম রাফি।','তুমি কোথায় থাকো?','আমি ঢাকায় থাকি।','এটার দাম কত?','পঞ্চাশ টাকা।','স্টেশনে যাওয়ার পথটা বলবেন?','সোজা গিয়ে বামে ঘুরুন।','আপনি এই চাকরি কেন চান?','আমি মানুষকে সাহায্য করতে পছন্দ করি।','জনাব করিমের সঙ্গে কথা বলা যাবে?','অনুগ্রহ করে লাইনে থাকুন।','অনলাইন শিক্ষা নিয়ে আপনার মত কী?','আমার মতে এতে অনেক নমনীয়তা আছে।','আপনার কথা বুঝেছি, তবে আমি একমত নই।','ধারণাটি একটু বিস্তারিত বলবেন?','মূল বিষয়গুলো সংক্ষেপে বলি।','দুই দিকই ভালোভাবে বিবেচনা করা উচিত।'];
+const EN_ALL=Object.values(LVS).flat(),sp1=PAGES.speak;
+PAGES.speak=()=>sp1().replace('</h2>','</h2><p class="m">'+(BN[EN_ALL.indexOf(SP[si])]||'')+'</p>');
+let inst=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e;render()});
+const h1=PAGES.home;
+PAGES.home=()=>h1()+`<nav>${btn('cont','▶ পড়া চালিয়ে যান')}${inst?btn('install','📲 অ্যাপ Install করুন'):''}</nav>`;
+const me1=PAGES.me;
+PAGES.me=()=>me1()+`<article><h2>দৈনিক লক্ষ্য</h2><nav>${[5,10,20].map(n=>btn('goal',(n===(S.goal||10)?'● ':'')+n+'টি শব্দ',n)).join('')}</nav></article>`;
+let AI={url:'',code:''},chat=[],busy=false;try{AI=JSON.parse(localStorage.getItem('eb-ai'))||AI}catch(e){}
+const demo=PAGES.ai,field=(id,v,t,type='text')=>`<input id="${id}" type="${type}" value="${esc(v)}" placeholder="${t}" aria-label="${t}">`;
+const setup=()=>`<article><details><summary>AI সংযোগ সেটিংস</summary>${field('aiu',AI.url,'Backend URL (https://...)')}${field('aic',AI.code,'অ্যাপ কোড','password')}${btn('aisave','সংযোগ সেভ')}</details></article>`;
+PAGES.ai=()=>!AI.url?demo()+setup():`<article><h2>AI Tutor</h2><p class="m">AI ভুল করতে পারে। ব্যক্তিগত তথ্য লিখবেন না।</p>${chat.map(m=>`<p style="white-space:pre-wrap"><b>${m.role==='user'?'আপনি':'Tutor'}:</b> ${esc(m.content)}</p>`).join('')}${busy?'<p>উত্তর আসছে…</p>':''}<textarea id="ask" rows="3" maxlength="1000" aria-label="প্রশ্ন" placeholder="Correct my sentence: He go to school."></textarea>${btn('send','পাঠান')}</article>`+setup();
+const act3=act;
+act=async(x,v,t)=>{
+ if(x==='cont'){const i=GR.findIndex(r=>!S.done[r[0]]);tab='grammar';glv='';render();const d=document.querySelectorAll('#view details > summary');const a=document.querySelectorAll('#view article')[i];if(a){a.querySelector('details').open=true;a.scrollIntoView()}return}
+ if(x==='install'){if(inst){inst.prompt();inst=null}return render()}
+ if(x==='goal'){S.goal=+v;S.daily={};save();return render()}
+ if(x==='aisave'){const url=$('aiu').value.trim();if(url&&!url.startsWith('https://'))return say('URL অবশ্যই https:// দিয়ে শুরু হবে।');AI={url,code:$('aic').value};try{localStorage.setItem('eb-ai',JSON.stringify(AI))}catch(e){}render();return say('সেভ হয়েছে।')}
+ if(x==='send'){const q=$('ask').value.trim();if(!q||busy)return;if(!navigator.onLine)return say('ইন্টারনেট নেই।');chat.push({role:'user',content:q});busy=true;render();let err='';
+  try{const r=await fetch(AI.url,{method:'POST',headers:{'Content-Type':'application/json','X-App-Code':AI.code},body:JSON.stringify({level:S.me.level,messages:chat.slice(-9)})});const j=await r.json();if(!r.ok||!j.reply)throw 0;chat.push({role:'assistant',content:j.reply})}catch(e){chat.pop();err='AI থেকে উত্তর পাওয়া যায়নি। URL, কোড ও ইন্টারনেট দেখুন।'}
+  busy=false;if(tab==='ai'){render();if(err){$('ask').value=q;say(err)}}return}
+ if(x==='tx'&&!navigator.onLine)return say('ইন্টারনেট নেই। অনুবাদের জন্য সংযোগ দিন।');
+ return act3(x,v,t)};
+render();
+</script><script>
+`0Types of Noun@নাম বোঝানো শব্দ। Proper (নির্দিষ্ট নাম), common (জাতি), collective (দল), material (পদার্থ), abstract (গুণ বা ভাব)।@Dhaka is busy.=ঢাকা ব্যস্ত।;A boy is running.=একটি ছেলে দৌড়াচ্ছে।;Our team won.=আমাদের দল জিতেছে।;Gold is costly.=সোনা দামি।;Honesty is a virtue.=সততা একটি গুণ।@i live in dhaka. → I live in Dhaka.@"Kindness matters" বাক্যে abstract noun কোনটি?@Kindness@flock পাখি বা ভেড়ার দল বোঝায়।@Which is a collective noun?@flock@iron@Rahim
+0Countable and Uncountable Nouns@গোনা যায় (a pen, two pens), আর গোনা যায় না (water, rice)। Uncountable-এ a/an বা s বসে না।@I have two pens.=আমার দুটি কলম আছে।;She drinks milk.=সে দুধ পান করে।;We need some rice.=আমাদের কিছু চাল দরকার।;He gave me a piece of advice.=সে আমাকে একটি উপদেশ দিল।;There are many chairs.=অনেক চেয়ার আছে।@an information → some information@I need two (bread). "loaf" ব্যবহার করো।@two loaves of bread@furniture গোনা যায় না, তাই s বসে না।@Choose the correct one.@much furniture@many furnitures@a furniture
+0Singular and Plural@একবচন থেকে বহুবচনে সাধারণত s/es; consonant + y হলে ies। কিছু অনিয়মিত: man, men।@The boys are here.=ছেলেরা এখানে।;I saw two buses.=আমি দুটি বাস দেখলাম।;Babies cry.=শিশুরা কাঁদে।;The children play.=বাচ্চারা খেলে।;My feet hurt.=আমার পা ব্যথা করছে।@two childs → two children@Plural করো: city@cities@tooth-এর অনিয়মিত বহুবচন teeth।@Plural of "tooth"?@teeth@tooths@teeths
+0Possessives@মালিকানা বোঝায়। একবচনে 's, s-শেষ বহুবচনে শুধু '; অথবা my, your, his, her।@This is Mim's book.=এটি মিমের বই।;My father's shop is big.=আমার বাবার দোকান বড়।;The girls' room is clean.=মেয়েদের ঘর পরিষ্কার।;Her name is Rina.=তার নাম রিনা।;The dog wagged its tail.=কুকুরটি লেজ নাড়ল।@it's tail → its tail@লেখো: the pen of Karim@Karim's pen@whose মালিকানা জানতে চায়।@___ bag is this?@Whose@Who's@Whom
+0Be Verb@অবস্থা বা পরিচয়: I am; he/she/it is; we/you/they are। অতীতে was/were।@I am a student.=আমি একজন ছাত্র।;She is happy.=সে খুশি।;We are ready.=আমরা প্রস্তুত।;He was sick.=সে অসুস্থ ছিল।;They were at home.=তারা বাড়িতে ছিল।@I is fine. → I am fine.@You ___ my friend.@are@বহুবচন subject-এর অতীতে were।@The boys ___ late yesterday.@were@was@are
+0There is and There are@কোথাও কিছু আছে বোঝাতে। There is + একবচন; there are + বহুবচন।@There is a pen here.=এখানে একটি কলম আছে।;There are ten students.=দশজন ছাত্র আছে।;There is some water.=কিছু পানি আছে।;There was a park.=একটি পার্ক ছিল।;Are there any shops?=কোনো দোকান আছে কি?@There have a book. → There is a book.@___ two cats on the roof.@There are@milk গোনা যায় না, তাই is।@There ___ some milk in the glass.@is@are@were
+0Have and Has@মালিকানা বা সম্পর্ক। I/we/you/they have; he/she/it has; অতীতে had।@I have a phone.=আমার একটি ফোন আছে।;He has a sister.=তার একটি বোন আছে।;We have class today.=আজ আমাদের ক্লাস আছে।;She had long hair.=তার লম্বা চুল ছিল।;Do you have time?=তোমার সময় আছে?@Does he has a car? → Does he have a car?@My house ___ four rooms.@has@does not-এর পরে মূল verb have।@She does not ___ a pen.@have@has@had
+0Imperative Sentences@আদেশ, অনুরোধ বা উপদেশ। মূল verb দিয়ে শুরু; না-বোধকে Do not + verb।@Open the book.=বই খোলো।;Please sit down.=অনুগ্রহ করে বসুন।;Do not shout.=চিৎকার করো না।;Let us go.=চলো যাই।;Never tell a lie.=কখনো মিথ্যা বলো না।@Not touch it. → Do not touch it.@অনুরোধ করো: give me water@Please give me water.@আদেশবাক্য মূল verb দিয়ে শুরু হয়।@Choose the imperative.@Close the door.@He closes the door.@Is the door closed?
+0WH Questions@তথ্য জানতে what, where, when, why, who, how। WH + auxiliary + subject + verb?@What is your name?=তোমার নাম কী?;Where do you live?=তুমি কোথায় থাকো?;When did he come?=সে কখন এলো?;Why are you sad?=তুমি দুঃখী কেন?;How can I help?=কীভাবে সাহায্য করতে পারি?@Where you are going? → Where are you going?@প্রশ্ন করো: I get up at six.@When do you get up?@কারণ জানতে why বসে।@___ are you late?@Why@Where@Who
+1Tag Questions@বাক্যের শেষে ছোট প্রশ্ন। বাক্য হ্যাঁ-বোধক হলে tag না-বোধক, আর উল্টোটাও।@You are tired, aren't you?=তুমি ক্লান্ত, তাই না?;He can swim, can't he?=সে সাঁতার পারে, তাই না?;She does not smoke, does she?=সে ধূমপান করে না, তাই তো?;They came, didn't they?=তারা এসেছিল, তাই না?;Let us start, shall we?=শুরু করি, কেমন?@He is here, is he not he? → He is here, isn't he?@You like tea, ___?@don't you@না-বোধক বাক্যের tag হ্যাঁ-বোধক হয়।@She isn't busy, ___?@is she@isn't she@does she
+0Negative Sentences@না-বোধক বাক্য। auxiliary থাকলে তার পরে not; না থাকলে do/does/did not + মূল verb।@I am not angry.=আমি রাগ করিনি।;He does not eat meat.=সে মাংস খায় না।;We did not go.=আমরা যাইনি।;She cannot drive.=সে গাড়ি চালাতে পারে না।;Nobody knows it.=কেউ এটা জানে না।@I don't know nothing. → I don't know anything.@না-বোধক করো: He plays.@He does not play.@did not-এর পরে মূল verb বসে।@She did not ___ me.@call@called@calls
+0Be Going To@আগে থেকে ঠিক করা পরিকল্পনা বা লক্ষণ দেখে অনুমান। am/is/are going to + মূল verb।@I am going to study.=আমি পড়তে যাচ্ছি (পড়ব)।;She is going to marry.=সে বিয়ে করতে যাচ্ছে।;We are going to move.=আমরা বাসা বদলাব।;It is going to rain.=বৃষ্টি আসছে।;Are you going to join?=তুমি কি যোগ দেবে?@I going to sleep. → I am going to sleep.@They (visit) us. পরিকল্পনা বোঝাও।@are going to visit@going to-এর পরে মূল verb।@He is going to ___ a car.@buy@buys@bought
+1Quantifiers@পরিমাণ বোঝায়। many, a few গোনা যায় এমন noun-এ; much, a little অগণনীয়তে।@I have many friends.=আমার অনেক বন্ধু।;There is not much time.=বেশি সময় নেই।;I have a few books.=আমার কয়েকটি বই আছে।;Add a little salt.=অল্প লবণ দাও।;Do you have any money?=তোমার কাছে কোনো টাকা আছে?@much people → many people@There is ___ sugar. (অল্প)@a little@egg গোনা যায়, তাই a few।@I need ___ eggs.@a few@a little@much
+1Second Conditional@বর্তমানে অবাস্তব বা কাল্পনিক শর্ত। If + past simple, would + মূল verb।@If I had money, I would travel.=টাকা থাকলে আমি ঘুরতাম।;If I were you, I would wait.=আমি তুমি হলে অপেক্ষা করতাম।;She would help if she knew.=জানলে সে সাহায্য করত।;If we lived near, we would visit.=কাছে থাকলে আমরা আসতাম।;What would you do if you won?=জিতলে কী করতে?@If I would have time, I would read. → If I had time, I would read.@If he (be) rich, he would buy it.@were@ফলের অংশে would + মূল verb।@If I knew, I ___ tell you.@would@will@am
+2Third Conditional@অতীতে যা ঘটেনি তার কাল্পনিক ফল। If + had + past participle, would have + past participle।@If I had studied, I would have passed.=পড়লে পাস করতাম।;If he had left early, he would have caught the bus.=আগে বেরোলে বাস পেত।;She would have come if you had called.=ডাকলে সে আসত।;If it had not rained, we would have played.=বৃষ্টি না হলে খেলতাম।;Would you have helped if you had known?=জানলে সাহায্য করতে?@If I would have seen him → If I had seen him@If they had tried, they (win).@would have won@if অংশে had + past participle।@If she ___ me, I would have gone.@had asked@would ask@has asked
+1Gerund@Verb + ing যখন noun-এর কাজ করে: subject, object বা preposition-এর পরে।@Swimming is fun.=সাঁতার কাটা মজার।;I like reading.=আমি পড়তে পছন্দ করি।;He is good at drawing.=সে আঁকায় ভালো।;Stop talking.=কথা বলা থামাও।;Thank you for coming.=আসার জন্য ধন্যবাদ।@interested in learn → interested in learning@(walk) is good exercise.@Walking@preposition-এর পরে gerund বসে।@She left without ___ goodbye.@saying@say@said
+1Infinitive@to + মূল verb। উদ্দেশ্য বোঝায়, বা want, hope, plan-এর পরে ও adjective-এর পরে বসে।@I came to learn.=আমি শিখতে এসেছি।;She hopes to win.=সে জেতার আশা করে।;It is easy to use.=এটি ব্যবহার করা সহজ।;He has work to do.=তার কাজ করার আছে।;We plan to travel.=আমরা ভ্রমণের পরিকল্পনা করছি।@want to going → want to go@He decided (stay).@to stay@hope-এর পরে to + verb।@I hope ___ you soon.@to see@seeing@saw
+2Participle@Verb-এর রূপ যা adjective-এর মতো কাজ করে। -ing সক্রিয়, past participle নিষ্ক্রিয় অর্থ দেয়।@Look at the flying bird.=উড়ন্ত পাখিটি দেখো।;He fixed the broken chair.=সে ভাঙা চেয়ার সারাল।;Walking home, I saw him.=বাড়ি যেতে যেতে তাকে দেখলাম।;The boy sitting there is my brother.=ওখানে বসা ছেলেটি আমার ভাই।;Tired, she went to bed.=ক্লান্ত হয়ে সে ঘুমাতে গেল।@I am boring in class. → I am bored in class.@The (excite) news spread.@exciting@অনুভূতি যে পায় তার জন্য -ed।@I am ___ in music.@interested@interesting@interest
+1Phrases@একাধিক শব্দের দল, যাতে subject ও finite verb একসাথে থাকে না। Noun, adjective, adverb, prepositional phrase।@The man in blue is my uncle.=নীল পোশাকের লোকটি আমার চাচা।;She spoke in a low voice.=সে নিচু স্বরে বলল।;My best friend lives here.=আমার সেরা বন্ধু এখানে থাকে।;We sat under the tree.=আমরা গাছের নিচে বসলাম।;To win is my aim.=জেতাই আমার লক্ষ্য।@In spite his illness → In spite of his illness@"He ran with great speed." বাক্যে adverb phrase কোনটি?@with great speed@এতে subject-verb জোড়া নেই।@Which is a phrase?@on the table@he sat down@she sings
+2Noun Clause@subject ও verb-সহ অংশ যা noun-এর কাজ করে; that, what, whether, where দিয়ে শুরু।@I know that he is honest.=আমি জানি সে সৎ।;What you say is true.=তুমি যা বলো তা সত্য।;Tell me where she lives.=সে কোথায় থাকে বলো।;I wonder whether he will come.=সে আসবে কিনা ভাবছি।;The fact is that we are late.=আসল কথা আমাদের দেরি হয়েছে।@I know where does he live. → I know where he lives.@যোগ করো: Who is he? I don't know.@I don't know who he is.@noun clause-এর ভেতরে প্রশ্নের শব্দক্রম হয় না।@Tell me what ___.@you want@do you want@want you
+2Adverb Clause@subject ও verb-সহ অংশ যা সময়, কারণ, শর্ত বা বৈপরীত্য বোঝায়: when, because, if, although।@Call me when you arrive.=পৌঁছে ফোন দিও।;He stayed because he was ill.=অসুস্থ বলে সে থেকে গেল।;Although it was late, we worked.=দেরি হলেও আমরা কাজ করলাম।;Wait until I return.=আমি ফেরা পর্যন্ত অপেক্ষা করো।;Sit wherever you like.=যেখানে খুশি বসো।@Wait until I will come. → Wait until I come.@যোগ করো: I was hungry. I ate. (because)@I ate because I was hungry.@বিপরীত ভাব বোঝাতে although।@___ he is small, he is strong.@Although@Because@Unless
+2Sentence Transformation@অর্থ না বদলে গঠন বদলানো। Simple (এক clause), complex (প্রধান + অধীন), compound (and, but দিয়ে সমান clause)।@Being ill, he stayed home.=অসুস্থ হয়ে সে বাড়িতে থাকল।;As he was ill, he stayed home.=যেহেতু সে অসুস্থ ছিল, বাড়িতে থাকল।;He was ill, so he stayed home.=সে অসুস্থ ছিল, তাই বাড়িতে থাকল।;He is too weak to walk.=সে হাঁটতে পারে না, এত দুর্বল।;He is so weak that he cannot walk.=সে এত দুর্বল যে হাঁটতে পারে না।@so weak that he can walk (ভুল অর্থ) → so weak that he cannot walk@Compound করো: Though poor, he is happy.@He is poor but happy.@but দিয়ে দুটি সমান clause যুক্ত হলে compound।@"He came and I left." কোন ধরনের?@Compound@Simple@Complex`.split('\n').forEach(r=>{const a=r.slice(1).split('@'),t=a[0];if(FULL[t])return;FULL[t]=a.slice(1,7);GR.push([t,a[1],a[2].split('=')[0],...a.slice(7)]);if(r[0]==='1')MID.push(t);if(r[0]==='2')ADV.push(t)});
+render();
+</script><script>
+TABS.talk='Conversation';
+const TOPICS=['Daily Life','Self Introduction','Family','Education','Friends','Shopping','Restaurant','Travelling','Job Interview','Study Abroad','Technology','Health','Hobbies','Current Affairs'];
+const DQ={Beginner:['Do you like this topic?','What do you do every day?','Who do you like to talk with?','What is your favourite thing?','Can you tell me one more thing?'],Intermediate:['What is your experience with this?','Why is it important to you?','Can you describe a recent example?','What would you like to change?','What have you learned from it?'],Advanced:['What is your opinion on this topic, and why?','What arguments would the other side make?','How might this change in ten years?','What should society do about it?','How would you summarise your position?']};
+S.talks=S.talks||[];S.talkWords=S.talkWords||[];
+let cur=null,draft='',wait=false,voice=true,target='',del='';
+const str=v=>typeof v==='string'?v:'',arr=v=>Array.isArray(v)?v:[];
+const tts=t=>{if(!voice||!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=cur&&cur.level==='Beginner'?.8:1;speechSynthesis.cancel();const c=cur;u.onend=()=>{if(hands&&c&&c===cur&&tab==='talk')act('cmic','')};speechSynthesis.speak(u)};
+const show=()=>{if(tab==='talk')render()};
+async function api(mode,c){const h=c.msgs.slice(mode==='chat'?-20:-40).map(m=>({role:m.r,content:m.t}));
+ const r=await fetch(AI.url,{method:'POST',headers:{'Content-Type':'application/json','X-App-Code':AI.code},body:JSON.stringify({mode,memory:c.memory||'',asked:c.msgs.filter(m=>m.r==='assistant').slice(-40).map(m=>m.t.slice(-120)),focus:S.weak.slice(0,5).map(m=>m.right),level:c.level,topic:c.topic,messages:[{role:'user',content:'Start the conversation.'},...h]})});
+ const j=await r.json();if(!r.ok||!j.data)throw 0;return j.data}
+async function ask(){const c=cur;
+ if(c.demo){const n=c.msgs.filter(m=>m.r==='assistant').length,q=DQ[c.level][n];c.msgs.push({r:'assistant',t:q?(n?q:`Let's talk about ${c.topic}. ${q}`):'The demo is finished. Thank you!'});save();tts(c.msgs.at(-1).t);return show()}
+ wait=true;show();let ok=true;
+ try{const d=await api('chat',c);if(!str(d.reply))throw 0;const f=d.correction;if(str(d.memory))c.memory=d.memory.slice(0,1500);if(f&&str(f.right))S.weak=[{wrong:str(f.wrong),right:f.right,type:f.type==='vocabulary'?'vocabulary':'grammar'},...S.weak.filter(m=>m.right!==f.right)].slice(0,30);c.msgs.push({r:'assistant',t:d.reply,fix:f&&str(f.right)?{wrong:str(f.wrong),right:f.right,why:str(f.why),natural:str(f.natural)}:null});save();tts(d.reply)}catch(e){ok=false}
+ wait=false;show();if(!ok)say('AI থেকে উত্তর পাওয়া যায়নি। সেটিংস ও ইন্টারনেট দেখে “আবার চেষ্টা” চাপুন।')}
+const bubble=(m,i)=>`<article style="margin-left:${m.r==='user'?'15%':'0'};margin-right:${m.r==='user'?'0':'8%'}">${m.fix?`<p>❌ <s>${esc(m.fix.wrong)}</s><br>✅ <b>${esc(m.fix.right)}</b><br>${esc(m.fix.why)}<br>💬 ${esc(m.fix.natural)}</p>${btn('cagain','🔁 আবার বলুন',i)}<hr>`:''}<p lang="en">${esc(m.t)}</p>${m.r==='user'?'':btn('chear','🔊 শুনুন',i)}</article>`;
+const report=f=>`<article><h2>Learning Report</h2>${f.turns?`<p>আপনার উত্তর: ${f.turns}টি, মোট শব্দ: ${f.count}</p>`:''}${f.demo?'<p>Demo Mode-এ স্কোর বা সংশোধন দেওয়া হয় না।</p>':`<p>Grammar: <b>${f.grammar}/100</b><br>Vocabulary: <b>${f.vocabulary}/100</b></p><p>${esc(f.fluency)}</p>${[['ভুলের তালিকা',f.mistakes],['নতুন শব্দ',f.words],['উন্নতির পরামর্শ',f.advice],['ভালো দিক',f.strengths||[]],['পরবর্তী অনুশীলনের বাক্য',f.practice||[]]].map(([h,l])=>`<h3>${h}</h3>${l.map(v=>`<p>• ${esc(v)}</p>`).join('')||'<p>কিছু নেই</p>'}`).join('')}<p class="m">স্কোর AI-এর আনুমানিক মূল্যায়ন, উচ্চারণের নয়।</p>`}</article>`;
+PAGES.talk=()=>{const banner=AI.url?'':'<article><b>⚠️ Demo Mode</b><p>AI Backend সংযুক্ত নেই। আগে থেকে লেখা প্রশ্ন আসবে, কোনো সংশোধন বা স্কোর নেই।</p></article>';
+ if(!cur)return banner+`<article><h2>নতুন কথোপকথন</h2><select id="clv" aria-label="Level">${LV.map(l=>`<option ${l===S.me.level?'selected':''}>${l}</option>`).join('')}</select><select id="ctp" aria-label="Topic">${TOPICS.map(t=>`<option>${t}</option>`).join('')}</select><input id="cown" maxlength="60" placeholder="অথবা নিজের Topic লিখুন" aria-label="নিজের Topic">${btn('cnew','🎤 শুরু করুন')}</article>${S.talks.map((c,i)=>`<article><b>${esc(c.topic)}</b> (${c.level}${c.demo?', Demo':''})<p class="m">${c.date}, ${c.msgs.length}টি বার্তা</p><nav>${btn('copen','চালিয়ে যান',i)}${btn('cdel',del===c.id?'নিশ্চিত? মুছুন':'মুছুন',i)}</nav></article>`).join('')}${S.talkWords.length?`<article><h3>শেখা নতুন শব্দ</h3>${S.talkWords.map(w=>`<p>${esc(w)}</p>`).join('')}</article>`:''}`+setup();
+ return banner+`<nav>${btn('cback','← তালিকা')}${btn('cvoice',voice?'🔊 Voice চালু':'🔇 Voice বন্ধ')}${btn('cend','শেষ করে Feedback')}</nav><p><b>${esc(cur.topic)}</b> (${cur.level})</p>${cur.msgs.map(bubble).join('')}${cur.feedback?report(cur.feedback):''}${wait?'<p>AI ভাবছে…</p>':''}${!wait&&!cur.demo&&(!cur.msgs.length||cur.msgs.at(-1).r==='user')?btn('cretry','আবার চেষ্টা'):''}<textarea id="cin" rows="2" maxlength="600" placeholder="${target?'সঠিক বাক্যটি বলুন বা লিখুন':'Type in English…'}" aria-label="উত্তর">${esc(draft)}</textarea><nav>${btn('cmic','🎤 বলুন')}${btn('csend','পাঠান ➤')}</nav>`};
+document.addEventListener('input',e=>{if(e.target.id==='cin')draft=e.target.value});
+const act4=act;
+act=async(x,v,t)=>{
+ if(x==='go'&&(v==='speak'||v==='ai'))v='talk';
+ if(x[0]!=='c'||x==='cont'||x==='copy')return act4(x,v,t);
+ if(wait&&x!=='cvoice')return say('একটু অপেক্ষা করুন।');
+ if(x==='cnew'){cur={id:String(Date.now()),date:day(),level:$('clv').value,topic:$('cown').value.trim()||$('ctp').value,msgs:[],demo:!AI.url};S.talks=[cur,...S.talks].slice(0,15);draft=target='';save();return ask()}
+ if(x==='copen'){cur=S.talks[+v];draft=target='';return render()}
+ if(x==='cdel'){const c=S.talks[+v];if(del!==c.id){del=c.id;return render()}S.talks.splice(+v,1);del='';save();return render()}
+ if(x==='cback'){cur=null;draft=target='';window.speechSynthesis&&speechSynthesis.cancel();return render()}
+ if(x==='cvoice'){voice=!voice;if(!voice&&window.speechSynthesis)speechSynthesis.cancel();return render()}
+ if(x==='chear'){const on=voice;voice=true;tts(cur.msgs[+v].t);voice=on;return}
+ if(x==='cagain'){target=cur.msgs[+v].fix.right;render();const on=voice;voice=true;tts(target);voice=on;return say('বলুন: '+target)}
+ if(x==='cretry')return ask();
+ if(x==='cmic'){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return say('এই ব্রাউজারে মাইক সমর্থন নেই। লিখে কথা বলুন।');window.speechSynthesis&&speechSynthesis.cancel();try{const r=new R();r.lang='en-US';r.onresult=e=>{draft=(draft+' '+e.results[0][0].transcript).trim();if($('cin'))$('cin').value=draft;if(hands&&tab==='talk')return act('csend','');say('লেখা ঠিক আছে কি দেখে পাঠান।')};r.onerror=e=>say(e.error==='not-allowed'?'মাইকের অনুমতি নেই। Site settings থেকে Microphone চালু করুন, অথবা লিখুন।':'কথা ধরা যায়নি। আবার চেষ্টা করুন বা লিখুন।');r.start();say('শুনছি…')}catch(e){say('মাইক চালু হয়নি। লিখে কথা বলুন।')}return}
+ if(x==='csend'){const q=$('cin').value.trim();if(!q)return say('কিছু লিখুন বা বলুন।');
+  if(target){const cl=a=>a.toLowerCase().replace(/[^a-z0-9 ]/g,'').split(' ').filter(Boolean),miss=cl(target).filter(w=>!cl(q).includes(w));if(miss.length)return say('বাদ পড়েছে: '+miss.join(', ')+'। আবার চেষ্টা করুন।');target=draft='';render();return say('দারুণ! সঠিক হয়েছে। এবার প্রশ্নের উত্তর দিন।')}
+  if(!cur.demo&&!AI.url)return say('AI সংযোগ নেই।');cur.msgs.push({r:'user',t:q});delete cur.feedback;draft='';save();return ask()}
+ if(x==='cend'){const c=cur;if(!c.msgs.some(m=>m.r==='user'))return say('আগে অন্তত একটি উত্তর দিন।');
+  if(c.demo){c.feedback={demo:1};save();return render()}
+  wait=true;show();let ok=true;try{const d=await api('feedback',c),n=a=>Math.max(0,Math.min(100,Math.round(+a)||0));c.feedback={grammar:n(d.grammar),vocabulary:n(d.vocabulary),fluency:str(d.fluency),mistakes:arr(d.mistakes).map(String),words:arr(d.words).map(String),advice:arr(d.advice).map(String),strengths:arr(d.strengths).map(String),practice:arr(d.practice).map(String),turns:c.msgs.filter(m=>m.r==='user').length,count:c.msgs.filter(m=>m.r==='user').map(m=>m.t).join(' ').split(/\s+/).length};if(c.challenge&&c.feedback.turns>=5)S.challenge=c.challenge;S.talkWords=[...new Set([...c.feedback.words,...S.talkWords])].slice(0,200);save()}catch(e){ok=false}
+  wait=false;show();if(!ok)say('Feedback পাওয়া যায়নি। আবার চেষ্টা করুন।')}};
+render();
+</script><script>
+S.weak=S.weak||[];let hands=false;
+const CH=['Describe your morning routine','Introduce your best friend','Order food at a restaurant','Talk about your dream job','Plan a trip','Explain your favourite hobby','Talk about your family','Ask for directions in a new city','Discuss healthy habits','Talk about a memorable day','Why learn English?','Shop for a new phone','Talk about your school days','Share your plan for next year'];
+const todayCh=()=>CH[Math.floor(Date.parse(day())/864e5)%CH.length];
+const start=(topic,challenge)=>{cur={id:String(Date.now()),date:day(),level:S.me.level,topic,challenge,msgs:[],demo:!AI.url};S.talks=[cur,...S.talks].slice(0,15);draft=target='';save();return ask()};
+const t0=PAGES.talk;
+PAGES.talk=()=>{if(cur)return t0().replace('<button data-x="cend"',btn('chands',hands?'🎙 Hands-free চালু':'🎙 Hands-free বন্ধ')+'<button data-x="cend"');
+ return `<article><h2>🏆 আজকের Challenge</h2><p lang="en">${todayCh()}</p><p class="m">${S.challenge===day()?'✓ আজকেরটি সম্পন্ন':'অন্তত ৫টি উত্তর দিয়ে Feedback নিন (AI সংযোগ লাগবে)'}</p>${btn('cchal','শুরু করুন')}</article>${S.weak.length?`<article><h2>আপনার অনুশীলন</h2>${S.weak.slice(0,5).map((m,i)=>`<p><span class="m">${m.type==='vocabulary'?'Vocabulary':'Grammar'}: <s>${esc(m.wrong)}</s></span><br><b lang="en">${esc(m.right)}</b></p>${btn('cdrill','🎤 অনুশীলন',i)}`).join('')}<hr>${btn('cfocus','এই ভুলগুলো নিয়ে কথা বলুন')}</article>`:''}`+t0()};
+let drill=null;
+const t1=PAGES.talk;
+PAGES.talk=()=>drill&&!cur?`<article><h2 lang="en">${esc(drill.right)}</h2><textarea id="cin" rows="2" aria-label="বাক্য">${esc(draft)}</textarea><nav>${btn('chear2','🔊 শুনুন')}${btn('cmic','🎤 বলুন')}${btn('ccheck','মিলিয়ে দেখুন')}${btn('cdone','ফিরে যান')}</nav></article>`:t1();
+const act5=act;
+act=(x,v,t)=>{
+ if(wait&&x.startsWith('c')&&!['cvoice','cont','copy'].includes(x))return say('একটু অপেক্ষা করুন।');
+ if(x==='cchal')return start(todayCh(),day());
+ if(x==='cfocus')return start('Practice my recent mistakes');
+ if(x==='chands'){hands=!hands;if(hands)voice=true;render();if(hands)return act5('cmic','');return}
+ if(x==='cback'){hands=false}
+ if(x==='cend'){hands=false}
+ if(x==='cdrill'){drill=S.weak[+v];draft='';return render()}
+ if(x==='cdone'){drill=null;draft='';return render()}
+ if(x==='chear2'){const u=new SpeechSynthesisUtterance(drill.right);u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u);return}
+ if(x==='ccheck'){const cl=a=>a.toLowerCase().replace(/[^a-z0-9 ]/g,'').split(' ').filter(Boolean),got=cl($('cin').value),miss=cl(drill.right).filter(q=>!got.includes(q));if(miss.length)return say('বাদ পড়েছে: '+miss.join(', '));S.weak=S.weak.filter(m=>m!==drill);drill=null;draft='';save();render();return say('সঠিক! তালিকা থেকে সরানো হলো।')}
+ return act5(x,v,t)};
+document.querySelector('#dock').addEventListener('click',()=>{hands=false;drill=null});
+document.querySelector('#nav').addEventListener('click',()=>{hands=false;drill=null});
+render();
+</script></body></html>
